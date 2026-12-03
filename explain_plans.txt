@@ -1,0 +1,40 @@
+====================================================================
+EXPLAIN (ANALYZE, BUFFERS) - Pessimistic FOR UPDATE
+Query: SELECT balance_inr FROM Wallets WHERE wallet_id = 1 FOR UPDATE;
+====================================================================
+LockRows  (cost=0.14..8.16 rows=1 width=11) (actual time=0.038..0.040 rows=1.00 loops=1)
+  Buffers: shared hit=3
+  ->  Index Scan using wallets_pkey on wallets  (cost=0.14..8.15 rows=1 width=11) (actual time=0.008..0.009 rows=1.00 loops=1)
+        Index Cond: (wallet_id = 1)
+        Index Searches: 1
+        Buffers: shared hit=2
+Planning Time: 0.064 ms
+Execution Time: 0.065 ms
+
+====================================================================
+EXPLAIN (ANALYZE, BUFFERS) - Atomic CTE Withdrawal
+Query: WITH debited AS (UPDATE Wallets SET balance_inr = balance_inr - $1 WHERE wallet_id = $2 AND balance_inr >= $1 RETURNING wallet_id) INSERT INTO Transactions ... SELECT $3, wallet_id, ... FROM debited ON CONFLICT (idempotency_key) DO NOTHING RETURNING txn_id
+====================================================================
+Insert on transactions  (cost=8.16..8.19 rows=1 width=224) (actual time=0.144..0.146 rows=1.00 loops=1)
+  Conflict Resolution: NOTHING
+  Conflict Arbiter Indexes: transactions_idempotency_key_key
+  Tuples Inserted: 1
+  Conflicting Tuples: 0
+  Buffers: shared hit=14
+  CTE debited
+    ->  Update on wallets  (cost=0.14..8.16 rows=1 width=22) (actual time=0.086..0.087 rows=1.00 loops=1)
+          Buffers: shared hit=6
+          ->  Index Scan using wallets_pkey on wallets  (cost=0.14..8.16 rows=1 width=22) (actual time=0.020..0.021 rows=1.00 loops=1)
+                Index Cond: (wallet_id = '1'::smallint)
+                Filter: (balance_inr >= 10.00)
+                Index Searches: 1
+                Buffers: shared hit=2
+  ->  CTE Scan on debited  (cost=0.00..0.03 rows=1 width=224) (actual time=0.095..0.096 rows=1.00 loops=1)
+        Storage: Memory  Maximum Storage: 17kB
+        Buffers: shared hit=7
+Planning Time: 0.111 ms
+Trigger trg_wallets_log_balance_change on wallets: time=0.089 calls=1
+Trigger trg_wallets_set_updated_at on wallets: time=0.015 calls=1
+Trigger for constraint transactions_sender_wallet_fkey on transactions: time=0.099 calls=1
+Trigger for constraint transactions_receiver_wallet_fkey on transactions: time=0.001 calls=1
+Execution Time: 0.373 ms

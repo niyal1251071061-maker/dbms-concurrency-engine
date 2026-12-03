@@ -1,0 +1,11 @@
+.env
+.env.local
+.venv/
+node_modules/
+.next/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+.vercel
+.neon
